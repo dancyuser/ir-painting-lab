@@ -1,0 +1,77 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ИК · Проверка спектральных различий</title>
+<style>
+*{box-sizing:border-box}body{background:#122328;color:#f1efe7;margin:auto;max-width:1340px;padding:22px;font:16px/1.48 system-ui}small{color:#e9ac6b;font:600 13px monospace;letter-spacing:.08em}h1{font:normal clamp(29px,4vw,46px)/1.1 Georgia;margin:8px 0 18px}h2{font-size:20px;margin:6px 0}p{margin:8px 0}button,select,a{color:#f3f2e9;font:inherit;max-width:100%}button,select{background:#203c43;border:1px solid #446167;border-radius:8px;padding:9px;cursor:pointer}button:hover{background:#396169}nav{display:flex;flex-wrap:wrap;gap:7px;position:sticky;top:0;background:#122328;padding:10px 0;z-index:2}article{background:#1a3339;border-radius:10px;padding:14px;margin-bottom:10px}.panels{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}figure{margin:0;min-width:0}canvas{width:100%;display:block;border-radius:8px;background:#0b1416}figcaption{color:#c7deda;padding:4px 0 9px}a,b{color:#ffc688}#overall{display:grid;grid-template-columns:1.3fr 1fr;gap:18px}#full{cursor:crosshair}#layers{width:100%}.warn{color:#ffcd8d}details{padding:12px 0}summary{cursor:pointer}footer{padding:10px 0;border-top:1px solid #41626a} @media(max-width:770px){body{padding:9px}#overall{display:block}.panels{grid-template-columns:1fr 1fr;gap:6px}nav{position:static}button,select{font-size:14px}}
+</style>
+<small>IR PAINTING LAB　/　07</small><h1>Что различимо в ИК</h1>
+<div id="overall"><figure><canvas width="900" height="707" id="full"></canvas><figcaption>Нажмите на картину, чтобы изучить произвольную точку.</figcaption></figure>
+<article><label>Слой общего вида<select id="layers"></select></label><p id="key"></p>
+<h2>Фильтр фрагментов</h2><select id="filter"></select><p id="stats"></p>
+<h2>Близкие отрезки</h2><div id="links"></div>
+<p>Основные пары — до 72 пикселей между центрами при сходном направлении. Проба — более свободное соединение ИК-отрезков до 85 пикселей, радиус профиля 18. Процент показывает долю пути с тёмным профилем глубже 2,5%. Отклик может быть связан с рельефом.</p>
+<p><a href="results.html">Испытания и ограничения →</a></p></article></div>
+<nav><button id="prev">←</button><select id="pick"></select><button id="next">→</button><select id="zoom"><option value="840">Контекст</option><option value="370">Деталь</option><option value="180">Увеличить</option></select><button id="toggle">Скрыть разметку</button></nav>
+<article id="info"></article><div class="panels" id="panels"></div>
+<details open><summary>Как читать результат</summary><p>S — исходный строгий отбор. W — дополнительный отбор по сериям. M — поиск с отдельным лимитом на каждый масштаб. Одинаковые позиции объединены приближённо. Участки ранжированы для проверки. Программа не определяет глубину расположения штриха.</p><p>Приоритет фильтра — сомнительная экспозиция, риск поверхностного дефекта, общие границы, выраженный ИК-отклик, неопределённость. Проценты описывают протяжённость сигнала в полосе поиска, они могут перекрываться. Преобладание границ в ИК требует проверки в более качественном видимом свете.</p></details>
+<footer><a href="audit.csv">Таблица всех отрезков</a>　·　<a href="../v6/index.html">Проверка резкости</a></footer>
+<script src="audit.js"></script><script>
+const $=id=>document.getElementById(id),items=audit.items,stats=audit.stats
+const defs=[
+ ['Видимый свет','visible.png','Телефон. Локальное совмещение ограничено разрешением и экспозицией.'],
+ ['ИК · мозаика','../v3/mosaic.png','12 кадров на 85 мм. Без деконволюции.'],
+ ['Сравнение границ','comparison.png','Оранжевый — сильнее в ИК, бирюзовый — в видимом свете, светло-серый — общие границы. Тёмный фон — исключённая зона.'],
+ ['Условные цвета','irfc.png','Красный канал отображает ИК, зелёный — видимый красный, синий — видимый зелёный. Цвета условны.'],
+ ['Риск дефекта поверхности','risk.png','Белый — возможные трещины, блики или светлые мазки. Это повод проверить оригинал.'],
+ ['Группы отклика','clusters.png','7 групп по относительной яркости каналов. Тёмный фон исключён. Цвета не обозначают состав пигментов.'],
+ ['ИК · обратный фильтр σ 2','inverse2.png','Экспериментальная обработка. Возможны ореолы и ложные линии.'],
+ ['ИК · обратный фильтр σ 4,66','inverse5.png','Усиленный экспериментальный вариант. Нельзя считать самостоятельным подтверждением.'],
+ ['ИК · общая съёмка','../v3/front100.jpg','Сравните форму с общим планом.']]
+const labels={ir:'Сильнее в ИК',dark:'Сомнительный эталон',surface:'Светлые дефекты / фактура',shared:'Совпадает в цвете',uncertain:'Неопределённо',all:'Все'}
+let list=[],current=null,xy=[0,0],show=true,pair=null
+const pct=v=>Math.round(v*100)+'%', center=t=>[(t.line[0]+t.line[2])/2,(t.line[1]+t.line[3])/2]
+const imgs=defs.map(([title,url],i)=>{
+ const a=new Image(),fig=document.createElement('figure'),c=document.createElement('canvas'),cap=document.createElement('figcaption')
+ c.width=c.height=440;cap.textContent=title;fig.append(c,cap);$('panels').append(fig)
+ $('layers').add(new Option(title,i));a.onload=()=>draw();a.onerror=()=>cap.textContent='Не найден '+url;a.src=url;return [a,c]
+})
+function draw(){
+ const [x,y]=xy,s=+$('zoom').value
+ const i=+$('layers').value,o=imgs[i][0],ctx=$('full').getContext('2d')
+ $('key').textContent=defs[i][2]
+ if(o.naturalWidth){
+ ctx.drawImage(o,0,0,900,707)
+ if(show){
+ for(const t of list){let [u,v]=center(t);ctx.beginPath();ctx.arc(u*900/5929,v*707/4658,t===current?12:4,0,Math.PI*2);ctx.strokeStyle=t===current?'#00ffce':'#ffb451';ctx.lineWidth=2;ctx.stroke()}
+ ctx.strokeStyle='#fff';ctx.strokeRect((x-s/2)*900/5929,(y-s/2)*707/4658,s*900/5929,s*707/4658)}}
+ for(const [a,c] of imgs){
+ if(!a.naturalWidth)continue
+ const b=c.getContext('2d'),k=a.naturalWidth/5929
+ b.fillStyle='#102029';b.fillRect(0,0,440,440);b.drawImage(a,(x-s/2)*k,(y-s/2)*k,s*k,s*k,0,0,440,440)
+ if(show&&current)for(const t of [current,pair].filter(Boolean)){
+ const [x1,y1,x2,y2]=t.line;b.beginPath();b.moveTo(220+440*(x1-x)/s,220+440*(y1-y)/s);b.lineTo(220+440*(x2-x)/s,220+440*(y2-y)/s);b.strokeStyle=t===current?'#08ffdc':'#ffbc53';b.lineWidth=2;b.stroke()}}
+}
+function pick(t,other=null){
+ current=t;pair=other;xy=center(t);$('pick').selectedIndex=list.indexOf(t)
+ $('info').textContent=t.id+' · проверок '+t.passes+'/54'+(other?' + '+other.id:'')+' · '+labels[t.group]+' · '+(t.strict?'строгий':'дополнительный')+' · x, y '+xy.map(Math.round).join(', ')+' · ИК '+pct(t.ir)+' · общие границы '+pct(t.shared)+' · риск дефекта '+pct(t.surface)+' · сомнительная экспозиция '+pct(t.unknown)
+ draw()
+}
+function group(){list=items.filter(t=>$('filter').value==='all'||t.group===$('filter').value);$('pick').replaceChildren();list.forEach((t,i)=>$('pick').add(new Option(t.id,i)));pick(list[0])}
+for(const [k,label] of Object.entries(labels)){const n=items.filter(t=>k==='all'||k===t.group).length;if(n)$('filter').add(new Option(label+' · '+n,k))}
+$('stats').textContent=items.length+' позиций после объединения. Исключено по яркости '+pct(stats.unknown)+' площади. Допуск сопоставления '+stats.tolerance+' пкс цветного кадра.'
+for(const r of audit.spans||[]){
+ const [x,y]=r.pair.split('+')
+ if(r.radius==='18')audit.links.push({a:x,b:y,support:Number(r.fraction),extra:true})
+}
+for(const l of audit.links){const b=document.createElement('button');b.textContent=(l.extra?'Проба · ':'')+l.a+' + '+l.b+' · '+pct(l.support);b.onclick=()=>{$('filter').value='all';group();pick(items.find(t=>t.id===l.a),items.find(t=>t.id===l.b))};$('links').append(b)}
+$('layers').value=2;$('filter').onchange=group;$('pick').onchange=()=>pick(list[+$('pick').value])
+$('prev').onclick=()=>pick(list[($('pick').selectedIndex+list.length-1)%list.length])
+$('next').onclick=()=>pick(list[($('pick').selectedIndex+1)%list.length])
+$('zoom').onchange=$('layers').onchange=draw
+$('toggle').onclick=()=>{show=!show;$('toggle').textContent=show?'Скрыть разметку':'Показать разметку';draw()}
+$('full').onclick=e=>{const r=$('full').getBoundingClientRect();current=pair=null;xy=[(e.clientX-r.left)*5929/r.width,(e.clientY-r.top)*4658/r.height];$('pick').selectedIndex=-1;$('info').textContent='Произвольная точка · '+xy.map(Math.round).join(', ');draw()}
+group()
+function jump(){
+ const t=items.find(v=>v.id===location.hash.slice(1))
+ if(t){$('filter').value=t.group;group();pick(t);$('panels').scrollIntoView({block:'center'})}
+}
+onhashchange=jump;jump()
+</script></html>
