@@ -68,7 +68,7 @@ function makePlan(g,options){
      for(const light of ['L','R']){
        sequence.push({...s,light,name:(s.tile?'85 мм · '+s.tile+'/'+total:'Общий ИК')+' · '+label[light],
          kind:'paired',base:anchor,meter:false,bracket:false,repeats:deep?3:2,
-         action:'Оставьте включённой только '+(light==='L'?'левую':'правую')+' лампу. Верните базовую выдержку совместного кадра. Сохраните мощность, фокус и положение обеих стоек. Более тёмный кадр ожидаем. При пересвете или сдвиге повторите всю тройку.'})
+         action:'Оставьте включённой только '+(light==='L'?'левую':'правую')+' лампу. Верните базовую выдержку совместного кадра. Сохраните мощность, фокус и положение обеих стоек. Более тёмный кадр ожидаем. При пересвете или сдвиге повторите все три серии этой позиции.'})
      }
    }
    return {steps:sequence,cols:xs.length,rows:ys.length,field85,general,blocked,range}

@@ -106,6 +106,7 @@ function updatePlan(){
    if(group)counts[group]=(counts[group]||0)+s.shots
  }
  const density=field=>( (G.portrait?4000:6000)/(field[0]*10)).toFixed(1)
+ $('lightHelp').innerHTML=G.options.triplets?'<p class="ok">На каждой позиции снимите 3 серии. Сначала включите обе лампы, затем оставьте только левую, потом только правую. Выключайте лампы по очереди, стойки и камеру не двигайте. Выдержка одна для всех трёх серий, кроме дополнительных кадров с обеими лампами.</p>':G.options.lamps===2?'<p>На общем плане проверьте обе стороны отдельно. Детали на 85 мм снимайте с двумя включёнными лампами.</p>':'<p>Переносите одну лампу с левой стороны на правую. Проверяйте гистограмму после перестановки.</p>'
  $('budget').innerHTML='<small>БЕЗ ПРОБ И ПЕРЕСЪЁМОК</small><h2>Кадры · '+count+'　Файлы · '+count*2+'</h2><p>'+Object.entries(counts).map(([k,v])=>k+' × '+v).join('　')+'</p><p>Сумма выдержек ≈ '+Math.ceil(seconds)+' с. Добавьте время на перестановку, таймер и запись.</p><p>Общий план · '+density(plan.general)+' пикс./мм.'+(tiles.length?' Детали · '+density(plan.field85)+' пикс./мм. Поле '+plan.field85.map(v=>v.toFixed(1)).join(' × ')+' см, сетка '+plan.cols+' × '+plan.rows+' на каждое освещение.':'')+' Это расчётная выборка. Проверьте фактическую резкость при увеличении.</p><p>Если детали в тенях теряются при сохранённых светах, выберите расширенный диапазон до начала серии. При смазе исправьте фокус или штатив. Повторы помогают при случайном шуме.</p>'
  if(G.options.triplets)$('budget').innerHTML+='<p class="ok">Две лампы · обе → левая → правая. В каждой позиции сохраните одну базовую выдержку. Вилку снимайте только с обеими лампами. Переходите дальше после всех трёх состояний.</p>'
  $('remaining').textContent='По отметкам снято '+done+' из '+count+' · осталось '+(count-done)
@@ -135,8 +136,10 @@ function render(){
  $('tiles').innerHTML=s.tile?'<small>ВИД СПЕРЕДИ · УЧАСТКИ</small><div class="grid" style="grid-template-columns:repeat('+plan.cols+',minmax(42px,1fr))">'+steps.map((v,i)=>v.tile&&v.light===s.light?'<button style="grid-area:'+(v.row+1)+'/'+(v.col+1)+'" data-pos="'+i+'" class="'+(pos===i?'cta':'')+'">'+(record(i).done?'✓':'')+v.tile+'</button>':'').join('')+'</div>':''
  if(s.pair!=null){
    const group=steps.slice(s.pair,s.pair+3)
-   $('step').insertAdjacentHTML('afterbegin','<div class="trio">'+group.map((v,k)=>'<button class="'+(s===v?'cta':'')+'" data-pos="'+(s.pair+k)+'">'+(record(s.pair+k).done?'✓ ':'')+['Обе','Левая','Правая'][k]+'</button>').join('')+'</div>')
-   if(s.kind==='paired'&&!record(s.base).done)$('step').insertAdjacentHTML('afterbegin','<p class="note">Сначала снимите обе лампы и закрепите базу.</p>')
+   const counts=group.map(v=>v.shots)
+   const groupSize=counts.reduce((a,b)=>a+b,0)
+   $('step').insertAdjacentHTML('afterbegin','<p><b>Кадров на позиции · '+counts.join(' + ')+' = '+groupSize+' кадр.</b> Готово '+group.filter((v,k)=>record(s.pair+k).done).length+' из 3 серий. '+(s.light==='both'?'Для раздельного света сохраните базовую выдержку.':s.light==='L'?'Выключите правую лампу.':'Выключите левую и включите правую.')+'</p><div class="trio">'+group.map((v,k)=>'<button class="'+(s===v?'cta':'')+'" data-pos="'+(s.pair+k)+'">'+(record(s.pair+k).done?'✓ ':'')+['Обе','Левая','Правая'][k]+' × '+v.shots+'</button>').join('')+'</div>')
+   if(s.kind==='paired'&&!record(s.base).done)$('step').insertAdjacentHTML('afterbegin','<p class="note">Сначала закрепите выдержку и снимите картину с двумя включёнными лампами.</p>')
  }
  $('fieldCheck').hidden=!s.meter
  $('inspection').value=r.inspection||''
