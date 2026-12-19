@@ -57,3 +57,6 @@ python recovery.py private/bench5 private/v4 private/v5
 и [направленные фильтры тёмных линий](https://cecas.clemson.edu/~ahoover/ece431/refs/BloodVessels.pdf).
 Для физической проверки в исследованиях используют, например, [угольный рисунок под темперой](https://iopscience.iop.org/article/10.1088/2515-7647/ad6abc).
 Такой образец в этой проверке не использовался.
+
+
+Продолжение анализа — [проверка слабых откликов, кривых и резкости](RESEARCH.md).
