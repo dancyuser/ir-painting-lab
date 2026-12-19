@@ -1,0 +1,139 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Проверка штрихов · IR Painting Lab</title>
+<style>
+*{box-sizing:border-box}body{background:#10232c;color:#e9eee8;font:16px/1.5 system-ui;margin:auto;padding:20px;max-width:1300px}a,strong{color:#ffbe73}
+h1,h2,p{margin:8px 0}small{color:#a8c4ce}header,nav{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+nav{position:sticky;top:0;background:#10232c;padding:12px 0;z-index:2}
+button,select{font:inherit;padding:8px;background:#254652;color:white;border:0;border-radius:6px;max-width:100%}
+section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figure{margin:0}canvas,img{width:100%;display:block}canvas{border-radius:6px}figcaption{padding:5px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:6px;border-bottom:1px solid #365059}
+#stats{padding:12px;background:#1b3844;margin:10px 0}details{padding:12px 0}summary{cursor:pointer}#wrap{overflow:auto}
+@media(max-width:700px){body{padding:10px}section{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:24px}nav{gap:5px}button,select{font-size:14px}}
+</style>
+<header><h1>Проверка штрихов</h1><a href="marked.jpg">Обзор</a><a href="regions.csv">Участки</a><a href="evidence.csv">Экспозиции</a></header>
+<small>Проверка повторяемости тёмных линий. Устойчивый отклик не определяет глубину или время появления штриха.</small>
+<nav><select id="group" aria-label="Выборка"></select><button id="back">←</button><select id="pick" aria-label="Участок"></select><button id="next">→</button>
+<button id="toggle">Скрыть линию</button><select id="zoom" aria-label="Ширина поля"><option value="720">Контекст</option><option value="340">Ближе</option><option value="160">Деталь</option></select></nav>
+<div id="stats"></div><section id="panels"></section>
+<section style="margin-top:16px">
+<figure><canvas id="map" width="720" height="566" style="cursor:crosshair"></canvas><figcaption>Нажмите точку на карте для выбора</figcaption></figure>
+<figure><canvas id="single" width="352" height="352"></canvas><figcaption id="caption"></figcaption></figure>
+<div><label>Исходная экспозиция <select id="source"></select></label>
+<p id="reading"></p><p>Здесь показан фрагмент NEF до объединения. Яркость для просмотра нормирована по всему кадру. Чёрное поле за его пределами означает отсутствие данных. Бирюзовая линия обозначает положение замера.</p></div></section>
+<details open><summary>Как проверить участок</summary>
+<p>Бирюзовая линия показывает проверяемый отрезок. Пунктир отмечает параллельные контрольные участки. Скрывайте разметку, чтобы оценить непрерывность штриха. Цифры в дробях означают число срабатываний и число пригодных экспозиций. В поле 50 мм сравниваются группы с разным распределением света. Яркость каждого слоя обработана отдельно.</p>
+<p>Прибор не измерял направление света. Для 85 мм учитываются разные положения камеры. Границы RGB могут быть сдвинуты на несколько пикселей. Номера — идентификаторы, а не проценты уверенности.</p></details>
+<h2>Проверка по исходным экспозициям</h2><small>Фокус указан относительно лучшего блока в группе. Контраст равен разности между более тёмной боковой полосой и центром относительно боковой полосы. Два соседних профиля помогают проверить фактуру. Пропуск означает отсутствие пригодного замера.</small>
+<div id="wrap"><table><thead><tr><th>Кадр</th><th>Серия</th><th>Группа</th><th>Фокус</th><th>Контраст</th><th>Соседи</th><th>Итог</th></tr></thead><tbody id="rows"></tbody></table></div>
+<script src="data.js"></script><script>
+const $=id=>document.getElementById(id),pct=v=>v==null?'—':(v*100).toFixed(1)+'%'
+const flags={rgb:'Контур в цвете',coverage:'Мало подтверждений 85 мм',light:'Неустойчиво на 50 мм',background:'Похоже на соседнюю фактуру'}
+let list=[],show=true
+const raw=new Image(),overview=new Image()
+function proof(){
+ const t=list[+$('pick').value]
+ if(!t||!raw.naturalWidth)return
+ const ctx=$('single').getContext('2d'),n=Math.ceil(Math.sqrt(items.length)),k=t.id-1
+ ctx.drawImage(raw,k%n*176,Math.floor(k/n)*176,176,176,0,0,352,352)
+ if(show){
+  ctx.beginPath();ctx.strokeStyle='#0cffe2';ctx.lineWidth=2
+  const [x,y]=t.mid,[a,b,c,d]=t.line
+  ctx.moveTo(176+a-x,176+b-y);ctx.lineTo(176+c-x,176+d-y);ctx.stroke()
+ }
+}
+raw.onload=proof
+function choose(){
+ const t=list[+$('pick').value],row=t.frames[+$('source').value]
+ $('caption').textContent=row[0]+' · '+row[1]
+ $('reading').textContent='Контраст '+pct(row[5])+' · фокус '+pct(row[4])+' · '+(row[6]?'профиль подтверждён':row[3]==='valid'?'ниже порога':'исключено из подсчёта')
+ $('single').getContext('2d').clearRect(0,0,352,352)
+ raw.src='frames/'+row[0]+'.jpg'
+}
+$('source').onchange=choose
+function map(){
+ if(!overview.naturalWidth)return
+ const c=$('map').getContext('2d')
+ c.drawImage(overview,0,0,720,566)
+ list.forEach((t,i)=>{
+  const here=i===+$('pick').value
+  c.beginPath();c.arc(t.mid[0]*720/5929,t.mid[1]*566/4658,here?15:4,0,2*Math.PI)
+  c.strokeStyle=here?'#00fff2':'#ffb850';c.lineWidth=here?4:2;c.stroke()
+ })
+}
+overview.onload=map;overview.src='../v3/overview.jpg'
+$('map').onclick=e=>{
+ let r=$('map').getBoundingClientRect(),best=Infinity
+ list.forEach((t,i)=>{
+  const d=Math.hypot(t.mid[0]/5929-(e.clientX-r.left)/r.width,t.mid[1]/4658-(e.clientY-r.top)/r.height)
+  if(d<best){best=d;$('pick').selectedIndex=i}
+ })
+ render()
+}
+const images=[['Цветной оригинал','../v3/visible.png'],['Мозаика 85 мм','ir.png'],['DexiNed · два масштаба','agreement.png'],['Общий план 50 мм','../v3/front100.jpg'],['Ярче слева','../v3/sideD.jpg'],['Ярче справа','../v3/sideA.jpg']].map(([label,url])=>{
+ const fig=document.createElement('figure'),c=document.createElement('canvas'),cap=document.createElement('figcaption'),a=new Image()
+ c.width=c.height=480;cap.textContent=label;fig.append(c,cap);$('panels').append(fig)
+ a.onload=()=>draw();a.onerror=()=>cap.textContent='Недоступен файл '+url;a.src=url;return [a,c]
+})
+function draw(){
+ const item=list[+$('pick').value];if(!item)return
+ map();proof()
+ const [x,y]=item.mid,[x1,y1,x2,y2]=item.line,s=+$('zoom').value
+ for(const [a,c] of images){
+  if(!a.naturalWidth)continue
+  const ctx=c.getContext('2d'),k=a.naturalWidth/5929
+  ctx.fillStyle='#22333a';ctx.fillRect(0,0,480,480)
+  ctx.drawImage(a,(x-s/2)*k,(y-s/2)*k,s*k,s*k,0,0,480,480)
+  if(!show)continue
+  const r=item.r*3/Math.hypot(x2-x1,y2-y1)
+  for(const i of [-1,0,1]){
+   ctx.beginPath();ctx.setLineDash(i?[5,5]:[]);ctx.lineWidth=i?1.5:3;ctx.strokeStyle=i?'#ffbd6e':'#00ffd2'
+   for(const [u,v] of [[x1,y1],[x2,y2]])ctx.lineTo(240+480*(u-x+i*r*(y1-y2))/s,240+480*(v-y+i*r*(x2-x1))/s)
+   ctx.stroke()
+  }
+ }
+}
+function render(){
+ const item=list[+$('pick').value]
+ if(!item)return
+ $('stats').textContent='№ '+item.id+' · '+(item.flags.map(x=>flags[x]).join(' · ')||'Прошёл отбор')+' · x,y '+item.mid.map(Math.round).join(', ')+' · 85 мм '+item['85'].join('/')+' · 50 мм общий '+item.F.join('/')+' · слева '+item.L.join('/')+' · справа '+item.R.join('/')+' · превышение над соседями '+pct(item.margin)
+ $('rows').replaceChildren()
+ $('source').replaceChildren()
+ const status={unknown:'Нет оценки резкости',soft:'Мягкий участок',clipped:'Насыщение',outside:'Вне поля'}
+ for(const [id,g,k,state,q,d,hit,ctrl] of item.frames){
+  const tr=$('rows').insertRow()
+  const j=$('source').options.length
+  $('source').add(new Option(id+' · '+k+(hit?' ✓':''),j))
+  tr.style.cursor='pointer'
+  tr.onclick=()=>{$('source').selectedIndex=j;choose();$('single').scrollIntoView({block:'center'})}
+  for(const v of [id,g,k,pct(q),pct(d),ctrl.map(pct).join(' / ')||'—',status[state]||(hit?'Да':'Нет')])tr.insertCell().textContent=v
+  if(hit)tr.style.color='#82dbc4'
+ }
+ $('source').selectedIndex=Math.max(0,item.frames.findIndex(x=>x[2]==='85'&&x[6]))
+ choose();draw()
+}
+function matches(t,k){
+ if(k==='one')return t.flags.length===1&&t.flags[0]==='light'
+ if(k==='steady')return t.flags.length===1&&t.flags[0]==='rgb'
+ return k==='all'||(k==='pass'?!t.flags.length:t.flags.includes(k))
+}
+for(const [k,label] of Object.entries({pass:'Прошли отбор',all:'Все участки',one:'Только смена света',steady:'Только совпадение RGB',...flags})){
+ const n=items.filter(t=>matches(t,k)).length
+ if(n)$('group').add(new Option(label+' · '+n,k))
+}
+$('group').onchange=()=>{
+ const k=$('group').value;list=items.filter(t=>matches(t,k))
+ $('pick').replaceChildren();list.forEach((t,i)=>$('pick').add(new Option('№ '+t.id,i)));render()
+}
+$('pick').onchange=render;$('zoom').onchange=draw
+$('toggle').onclick=()=>{show=!show;$('toggle').textContent=show?'Скрыть линию':'Показать линию';draw()}
+for(const [id,dir] of [['next',1],['back',-1]])$(id).onclick=()=>{$('pick').selectedIndex=($('pick').selectedIndex+list.length+dir)%list.length;render()}
+$('group').onchange()
+function jump(){
+ const id=Number(location.hash.slice(1))
+ if(!items.some(t=>t.id===id))return
+ $('group').value='all';$('group').onchange()
+ $('pick').selectedIndex=list.findIndex(t=>t.id===id);render()
+}
+onhashchange=jump;jump()
+</script></html>

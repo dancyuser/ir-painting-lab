@@ -1,5 +1,7 @@
 # IR Painting Lab
 
+[Полноразмерная проверка штрихов на GPU и сверка с отдельными NEF](STROKES.md)
+
 [Обработка NEF с одной лампой, HDR, контроль резкости и мозаика 85 мм](RAW.md)
 
 [Веб-шпаргалка Nikon D3200](https://dancyuser.github.io/ir-painting-lab/) · [Инструкция по подбору выдержки](GUIDE.md)
