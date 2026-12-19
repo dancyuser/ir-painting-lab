@@ -1,5 +1,7 @@
 # IR Painting Lab
 
+[Веб-шпаргалка Nikon D3200](https://dancyuser.github.io/ir-painting-lab/) · [Инструкция по подбору выдержки](GUIDE.md)
+
 [Анализ всей серии с GPU, крупными планами, DexiNed и DeepCrack](SERIES.md)
 
 Локальная обработка серии отражённого ближнего ИК для одной плоской картины.

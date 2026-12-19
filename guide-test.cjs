@@ -1,0 +1,12 @@
+// Run with node guide-test.cjs
+const fs=require('node:fs'),assert=require('node:assert/strict')
+const {advise,nearest,times}=new Function(fs.readFileSync('docs/light.js','utf8')+';return {advise,nearest,times}')()
+const chart=(end,edge=0)=>Array(4).fill({end,edge})
+assert.equal(advise(null,10).hold,true)
+assert.equal(advise(chart(88),30).delta,0)
+assert.equal(advise(chart(55),30).delta,2)
+assert.equal(advise(chart(100,.95),30).delta,-2)
+assert.equal(advise(chart(100,.95),0).hold,true)
+assert.equal(advise(chart(70),30,[{index:31,delta:-1}]).delta,0)
+assert.equal(times[nearest(.5)-2],1/3)
+console.log('Exposure checks passed')

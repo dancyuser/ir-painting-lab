@@ -1,0 +1,41 @@
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#162e36">
+<title>ИК • Полевой справочник Nikon D3200</title><link rel="stylesheet" href="style.css">
+</head><body>
+<header><div class="bar"><strong><i>IR</i> Painting Lab</strong><span id="online">Локальный анализ</span><button id="print">Печать / PDF</button></div></header>
+<main><div class="title"><div><small>NIKON D3200　 /　 AF-S DX 16–85 VR</small><h1>Съёмка картины</h1></div><span>2 × Andoer IR49S　·　ZOMEi 850R</span></div>
+<nav><button data-tab="0">01　Подготовка</button><button data-tab="1">02　По шагам</button><button data-tab="2">03　Гистограмма</button></nav>
+<section id="prep" class="split">
+<article><small>ОБЪЕКТ</small><h2>Картина и место</h2>
+<form id="setup">
+<div class="pair"><label>Ширина, см<input id="width" type="number" min="5" max="500" step="any" required value="49"></label>
+<label>Высота, см<input id="height" type="number" min="5" max="500" step="any" required value="38.5"></label></div>
+<label>Материал<select id="medium"><option>Масло на холсте</option><option>Масло на доске</option><option>Темпера</option><option>Бумага / графика</option><option>Неизвестно</option></select></label>
+<label>Поверхность<select id="finish"><option>Полуматовая</option><option>Матовая</option><option>Глянцевая / лак</option><option>Под стеклом</option></select></label>
+<div class="pair"><label>Центр от пола, см<input type="number" id="level" min="5" max="400" step="any" required value="130"></label>
+<label>Общий план, мм<select id="lens"><option>35</option><option selected>50</option><option>60</option><option>70</option><option>85</option></select></label></div>
+<div class="pair"><label>Доступно вглубь, см<input id="depth" type="number" min="30" max="3000" step="any" value="250" required></label><label>Ширина места, см<input id="room" type="number" min="60" max="3000" step="any" value="260" required></label></div>
+<details><summary>Геометрия и экспозиция</summary><div class="pair"><label>Запас с края, %<input id="margin" type="number" min="2" max="20" required value="5"></label>
+<label>До лампы, см<input id="reach" type="number" min="30" max="2000" placeholder="Авто"></label>
+<label>Угол от оси, °<input type="number" min="30" max="70" id="angle" placeholder="Авто"></label>
+<label>Диафрагма<select id="ap"><option>5.6</option><option>6.3</option><option>7.1</option><option>8</option></select></label></div></details>
+</form><p id="warn"></p><button class="cta" data-tab="1">К плану съёмки →</button></article>
+<div><article class="dark"><small>РАССТОЯНИЕ ДО ПЛОСКОСТИ КАРТИНЫ</small><div id="distance"></div><div id="summary"></div></article>
+<article><div class="row"><h2>Установка</h2><select id="view" aria-label="Проекция"><option>Сверху</option><option>Спереди</option><option>Сбоку</option></select></div><div id="scheme"></div><div id="coords"></div></article>
+<article id="material"></article></div></section>
+<section id="walk" hidden><div class="split"><article><div class="row"><h2>Порядок съёмки</h2><span id="progress"></span></div><div id="list"></div><button id="download">Скачать журнал</button> <button id="clear">Новая серия</button></article>
+<article><div id="step"></div><div class="row"><b>Схема шага</b><select id="projection" aria-label="Ракурс"><option>Сверху</option><option>Спереди</option><option>Сбоку</option></select></div><div id="drawing"></div><div id="placement"></div>
+<label>Номера файлов Nikon<input id="files" placeholder="Например, 0071–0073"></label><div class="row"><button id="prev">← Назад</button><button class="cta" id="next">Готово, далее →</button></div></article></div></section>
+<section id="meter" hidden><div class="split"><article><small>ПРОБНЫЙ КАДР</small><h2 id="trial"></h2><label>Этап<select id="phase"></select></label><div id="goal"></div>
+<div class="pair"><label>Выдержка на камере<select id="shutter"></select></label><label>ISO на камере<select id="iso"><option>100</option><option>200</option><option>400</option><option>800</option></select></label></div>
+<label>Тип снимка<select id="kind"><option>Дисплей Nikon · 4 графика</option><option>Исходный JPEG камеры</option><option>Экран настроек · OCR</option></select></label>
+<label class="upload">＋　Выбрать или снять фото<input id="photo" type="file" accept="image/*"></label>
+<p id="hint"></p><canvas id="canvas" hidden></canvas><button id="manual" hidden>Задать рамку вручную</button><div id="ocr"></div></article>
+<div><article id="decision"><small>РЕКОМЕНДАЦИЯ</small><h2>Жду пробный кадр</h2><p>Нажмите ▶ на Nikon и переключитесь вверх или вниз до экрана с четырьмя графиками. Снимите его целиком, без бликов. Если страницы нет, включите гистограмму RGB в параметрах отображения просмотра.</p></article>
+<article><h2>История подбора</h2><div id="history"></div></article>
+<article><h2>Как читать графики</h2><p>На экране Nikon сверху вниз идут яркость, красный, зелёный и синий. В ИК каналы могут сильно расходиться. Смотрите на край самого светлого канала, а не на совпадение пиков.</p><p>Дисплей отражает обработанный JPEG. Пик на правой стенке требует проверки светов. Крошечные пересветы могут быть незаметны. Чёрный фон и тёмная живопись закономерно дают левый пик.</p><p>Не меняйте масштаб просмотра, баланс белого, свет, кадрирование или Picture Control между пробами. Если что-то изменилось, начните новый подбор.</p><button id="restart">Сбросить подбор этапа</button></article></div></div></section>
+<div id="paper"></div>
+<footer><details><summary>Расчёт, ограничения и источники</summary><p>Прикидка для сенсора 23,2 × 15,4 мм. Берём большее отношение стороны картины к стороне сенсора с запасом на поля. По модели тонкой линзы расстояние от объекта до сенсора равно f × (2 + k + 1/k), где k — это отношение. Реальный зум и фокусировка меняют поле. Измеряйте от метки плоскости матрицы и проверяйте углы по Live View.</p>
+<p>Стартовая дистанция лампы равна 1,8 диагонали, угол 45° от нормали. Это ориентиры для проб. Яркость, спектр и нагрев не измеряются. Не смотрите в ИК-излучатели, не направляйте их на людей. Сокращайте время подсветки, особенно для чувствительных материалов.</p>
+<p><a href="https://www.nikonusa.com/pdf/manuals/dslr/D3200_EN.pdf">Nikon D3200</a> · <a href="https://digitalcoffee.yale.edu/visible-light-imaging">Yale</a> · <a href="https://qi.fitzmuseum.cam.ac.uk/illuminated/lab/analytical-methods/infrared-reflectography">Fitzwilliam Museum</a> · <a href="https://github.com/naptha/tesseract.js">Tesseract.js</a> · <a href="https://github.com/MikeKovarik/exifr">exifr</a></p></details><p>Снимки остаются на устройстве. Настройки и журнал хранятся в этом браузере.</p></footer></main>
+<script src="vendor/tesseract.min.js"></script><script src="vendor/lite.umd.js"></script><script src="light.js"></script><script src="app.js"></script><script src="meter.js"></script></body></html>
