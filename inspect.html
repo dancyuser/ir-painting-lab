@@ -1,0 +1,25 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IR Painting Lab · Сравнение слоёв</title>
+<style>
+body{margin:0;background:#13171a;color:#f4ecde;font:16px system-ui}
+header{position:sticky;top:0;z-index:1;background:#192328;padding:14px}
+main{position:relative;margin:auto;width:min(100%,108vh)}
+img{display:block;width:100%}#topLayer{position:absolute;inset:0}
+input{width:min(24vw,460px);accent-color:#f6be64}button,select{background:#34454d;color:white;padding:8px;border:0;border-radius:5px}small{display:block;margin-top:8px}a{color:#f6be64}
+</style>
+<header><select aria-label="Слева"></select> <input type="range" min="0" max="100" value="50" aria-label="Разделитель"> <select aria-label="Справа"></select>
+<button>Масштаб 1:1</button> <a href="review.csv">Координаты</a>
+<small>Ползунок меняет границу сравнения. Пробел переключает слои. На карте покрытия светлые зоны сняты чаще. Чёрные края крупных планов могут означать отсутствие данных.</small></header>
+<main><img id="bottom" alt="Справа"><img id="topLayer" alt="Слева"></main>
+<script>
+const layers={'Цветной оригинал':'visible.jpg','85 мм · медиана':'close.png','50 мм · общий свет':'front.png','Свет слева':'left.png','Свет справа':'right.png','Зависимость от света':'relief.png','Маска повреждений':'damage.png','DexiNed · общие границы':'persistent.png','Покрытие 85 мм':'coverage.png','Устойчивые линии':'score.png','Зоны проверки':'marks.jpg'};
+layers['85 мм · без коррекции']='unadjusted.png';
+for(const id of /*FRAMES*/[])layers['85 мм · '+id]=id+'.png';
+const slider=document.querySelector('input'),stage=document.querySelector('main'),topImg=document.querySelector('#topLayer');
+document.querySelectorAll('select').forEach((s,i)=>{
+for(const [k,v] of Object.entries(layers))s.add(new Option(k,v));
+s.selectedIndex=i;s.onchange=()=>document.querySelector(i?'#bottom':'#topLayer').src=s.value;s.onchange()});
+slider.oninput=()=>topImg.style.clipPath='inset(0 '+(100-slider.value)+'% 0 0)';slider.oninput();
+document.querySelector('button').onclick=()=>stage.style.width=stage.style.width?'':'2156px';
+onkeydown=e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();slider.value=slider.value==100?0:100;slider.oninput()}}
+</script></html>
