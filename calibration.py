@@ -20,7 +20,14 @@ def corners(points, shape=None):
     return p
 
 
-def detect(image):
+def detect(image, size=None):
+    from boundary import preview, rescale, single
+    gray = preview(image)
+    found = single(gray, size)
+    return None if found is None else rescale(found[0],gray.shape,image.shape)
+
+
+def propose(image):
     """Propose the largest supported quad. Hough fallback joins interrupted sides."""
     h, w = image.shape[:2]
     scale = min(1., 1400/max(w, h))
@@ -121,6 +128,25 @@ def measurement(points, size, segment, errors):
 
 def identity(image):
     return hashlib.sha256(np.ascontiguousarray(image)).hexdigest()
+
+
+def uncertainty_grid(points, size, errors, n=9):
+    """Position uncertainty at fixed image locations, including point selection."""
+    uw,uh,uc,up = errors
+    if not np.isfinite(errors).all() or min(errors)<0:
+        raise ValueError('Неверная неопределённость')
+    grid = np.stack(np.meshgrid(*[np.linspace(0,d,n) for d in size]),axis=-1)
+    pixels = project(np.linalg.inv(transform(points,size)),grid)
+    values = np.r_[np.ravel(points),size,0.,0.]
+    sigmas = np.r_[np.full(8,uc),uw,uh,up,up]
+    variance = np.zeros_like(pixels)
+
+    def locations(v):
+        return project(transform(v[:8],v[8:10]),pixels+v[10:])
+
+    for delta,sigma in zip(np.eye(12)*.001,sigmas):
+        variance += ((locations(values+delta)-locations(values-delta))*sigma/.002)**2
+    return np.sqrt(variance.sum(axis=1)).reshape(n,n)
 
 
 def load_profile(path, image):

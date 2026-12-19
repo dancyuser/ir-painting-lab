@@ -8,13 +8,17 @@ from tkinter import ttk, messagebox
 import cv2 as cv
 import numpy as np
 from PIL import Image, ImageTk
-from calibration import corners, detect, identity, load_profile, measurement, project, transform
+from calibration import corners, identity, load_profile, measurement, project, transform, uncertainty_grid
+from boundary import preview, rescale, single
 
 
 def read_image(path):
+    if path.suffix.lower()=='.nef':
+        from series_bounds import from_bytes
+        return from_bytes(path.name,path.read_bytes(),True)
     image = cv.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv.IMREAD_COLOR)
     if image is None:
-        raise ValueError('Нужен читаемый PNG, JPEG или TIFF')
+        raise ValueError('Нужен читаемый NEF, PNG, JPEG или TIFF')
     return image
 
 
@@ -25,7 +29,9 @@ class Editor:
         self.limit = np.array([w-1,h-1])
         self.photo = Image.fromarray(cv.cvtColor(image, cv.COLOR_BGR2RGB))
         saved = load_profile(output, image) if output.exists() else {}
-        self.auto = detect(image)
+        self.auto = None
+        self.score = self.auto_sigma = None
+        self.find(size or saved.get('size_mm'))
         self.segment = list(np.array(saved.get('segment_px', []), float))
         self.active = 0
         self.drag = False
@@ -40,7 +46,7 @@ class Editor:
         self.status = tk.StringVar(value='Загружен профиль' if saved else self.hint())
         ttk.Label(panel, textvariable=self.status, wraplength=295).pack(anchor='w')
         dims = size or saved.get('size_mm', ['', ''])
-        errors = saved.get('sigma', [.5,.5,2,1])
+        errors = saved.get('sigma', [.5,.5,self.auto_sigma or 2,1])
         for name, value in zip(['Ширина, мм','Высота, мм','σ ширины, мм','σ высоты, мм',
                                 'σ угла по каждой оси, px','σ точки отрезка, px'], [*dims,*errors]):
             row = ttk.Frame(panel)
@@ -60,7 +66,10 @@ class Editor:
         ttk.Checkbutton(tools, text='Измерить отрезок',
                         variable=self.measure, command=self.mode).pack(side='left')
         ttk.Button(tools, text='Убрать отрезок', command=self.clear).pack(side='right')
-        ttk.Button(panel, text='Сохранить калибровку', command=self.save).pack(fill='x')
+        actions = ttk.Frame(panel)
+        actions.pack(fill='x')
+        ttk.Button(actions, text='Сохранить', command=self.save).pack(side='left')
+        ttk.Button(actions, text='Карта погрешности', command=self.map_window).pack(side='right')
         self.result = tk.StringVar()
         ttk.Label(panel, textvariable=self.result, wraplength=290, foreground='#075a68',
                   font=('Segoe UI',10,'bold')).pack(anchor='w', pady=4)
@@ -77,9 +86,36 @@ class Editor:
         for key, delta in [('Left',(-1,0)),('Right',(1,0)),('Up',(0,-1)),('Down',(0,1))]:
             self.canvas.bind('<'+key+'>', lambda e,d=delta: self.nudge(d))
 
+    def find(self, size):
+        gray = preview(self.image)
+        result = single(gray,size)
+        self.auto = self.score = self.auto_sigma = None
+        if result:
+            q,self.score,sigma = result
+            self.auto = rescale(q,gray.shape,self.image.shape)
+            self.auto_sigma = round(sigma*max(self.image.shape[:2])/max(gray.shape),2)
+
     def hint(self):
-        return ('Автоконтур. Проверьте углы' if self.auto is not None else
-                'Контур не найден. Расставьте углы вручную')
+        return (f'Поддержка контура {self.score:.2f} / 1. Проверьте углы' if self.auto is not None else
+                'Нет надёжного контура. Для фрагмента используйте регистрацию серии')
+
+    def map_window(self):
+        try:
+            profile = self.profile()
+            grid = uncertainty_grid(self.points,profile['size_mm'],profile['sigma'])
+        except (ValueError,np.linalg.LinAlgError) as error:
+            return messagebox.showerror('Калибровка',str(error))
+        win = tk.Toplevel(self.root)
+        win.title('Неопределённость координат')
+        ttk.Label(win,text='σ положения, мм · от A вправо и вниз по картине · темнее = больше').pack()
+        canvas = tk.Canvas(win,width=576,height=342)
+        canvas.pack()
+        for (j,i),value in np.ndenumerate(grid):
+            strength = (value-grid.min())/max(np.ptp(grid),1e-10)
+            color = '#%02x%02x%02x'%tuple((np.array([220,245,242])-strength*[194,164,151]).astype(int))
+            x,y=i*64,j*38
+            canvas.create_rectangle(x,y,x+64,y+38,fill=color,outline='white')
+            canvas.create_text(x+32,y+19,text=f'{value:.3g}',fill='white' if strength>.63 else 'black')
 
     def initial(self):
         if self.auto is not None:
@@ -87,6 +123,13 @@ class Editor:
         return self.limit * np.array([[.1,.1],[.9,.1],[.9,.9],[.1,.9]])
 
     def reset(self):
+        try:
+            size = [float(v.get().replace(',','.')) for v in self.fields[:2]]
+        except ValueError:
+            size = None
+        self.find(size if size and np.isfinite(size).all() and min(size)>0 else None)
+        if self.auto_sigma:
+            self.fields[4].set(str(self.auto_sigma))
         self.points = self.initial()
         self.status.set(self.hint())
         self.measure.set(False)
@@ -208,6 +251,7 @@ class Editor:
             if self.output.exists() and not messagebox.askyesno('Подтверждение','Обновить сохранённый профиль?'):
                 return
             data['sha256'] = identity(self.image)
+            data['position_sigma_mm'] = uncertainty_grid(self.points,data['size_mm'],data['sigma']).tolist()
             self.output.write_text(json.dumps(data, indent=2, allow_nan=False), encoding='utf-8')
             messagebox.showinfo('Калибровка', 'Профиль сохранён\n'+str(self.output))
         except (ValueError, OSError, np.linalg.LinAlgError) as error:

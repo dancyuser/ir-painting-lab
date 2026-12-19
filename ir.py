@@ -26,6 +26,14 @@ def decode(data, raw):
         return np.maximum(level-black, 0) / (r.white_level-black)
 
 
+def normalize(a):
+    """Return the standard analysis image, or a dark-frame flag and no stretch."""
+    low, high = np.percentile(a[::4, ::4], [.3, 99.7])
+    if high < .008 or high-low < .002:
+        return None, high
+    return np.clip((a-low)*255/(high-low), 0, 255).astype('uint8'), high
+
+
 def enhance(a):
     return cv.createCLAHE(2.5, (24, 16)).apply(a)
 
@@ -58,10 +66,9 @@ def prepare(archive, out):
             a = decode(z.read(files['.nef'] if raw else jpg), raw)
             if not raw:
                 a = cv.resize(a, None, fx=.5, fy=.5, interpolation=cv.INTER_AREA)/255
-            low, high = np.percentile(a[::4, ::4], [.3, 99.7])
-            status = 'dark' if high < .008 or high-low < .002 else 'ok'
+            b, high = normalize(a)
+            status = 'dark' if b is None else 'ok'
             if status == 'ok':
-                b = np.clip((a-low)*255/(high-low), 0, 255).astype('uint8')
                 save(out/(stem+'.png'), b)
                 save(out/(stem+'.jpg'), enhance(b))
             rows.append([stem, 'NEF' if raw else 'JPEG', status,
