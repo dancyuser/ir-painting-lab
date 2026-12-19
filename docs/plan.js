@@ -1,6 +1,7 @@
 function makePlan(g,options){
  const {w,h,f,dist,a,r,angle,portrait}=g
  const {lamps,mode,overlap,range}=options
+ const paired=options.triplets&&lamps===2
  const two=lamps===2, deep=mode==='deep', quick=mode==='quick'
  const sides=two?['both']:['L','R']
  const label={L:'слева',R:'справа',both:'обе лампы'}
@@ -21,7 +22,7 @@ function makePlan(g,options){
    deep?5:quick?2:3,initial,{bracket:true})
  }
  sides.forEach(overview)
- if(two)for(const side of ['L','R'])
+ if(two&&!paired)for(const side of ['L','R'])
    add('side','По одной · '+label[side],side,'Вторую выключите. Проверьте блики на этой стороне. Оставьте мощность и положение штатива прежними.',deep?3:2,initial+3,{base:bases.both,shift:3})
  if(!quick)for(const side of ['L','R'])
    add('relief','Рельеф · '+label[side],side,'Поставьте один источник под 15° к плоскости. Сохраните масштаб, проверьте тени рамы. Сравните направление теней с противоположной стороной. Это контроль фактуры, исключите из основного HDR.',2,initial+4,{base:bases[sides[0]],shift:4,angle:75})
@@ -54,6 +55,23 @@ function makePlan(g,options){
        'Снимите крышку. Верните основной угол и мощность, направьте свет в центр картины. На 85 мм проверьте ИК-фокус. Передвигайте камеру параллельно плоскости. Сверьте общие детали соседних кадров и гистограмму этого участка.',
        deep?4:2,initial,{base,tile,row,col,x:xs[col],y:ys[row],f:85,dist:tileDist,bracket:deep})
    }
+ }
+ if(paired){
+   const sequence=[],mapping=[]
+   for(const [i,s] of steps.entries()){
+     if(s.base!=null)s.base=mapping[s.base]
+     const anchor=mapping[i]=sequence.length
+     sequence.push(s)
+     if(s.light!=='both')continue
+     s.pair=anchor
+     s.action+=' Обе лампы на равной мощности и расстоянии. Подберите базу по обеим, проверьте блики по краям. Затем снимите стороны отдельно, не перемещая камеру.'
+     for(const light of ['L','R']){
+       sequence.push({...s,light,name:(s.tile?'85 мм · '+s.tile+'/'+total:'Общий ИК')+' · '+label[light],
+         kind:'paired',base:anchor,meter:false,bracket:false,repeats:deep?3:2,
+         action:'Оставьте включённой только '+(light==='L'?'левую':'правую')+' лампу. Верните базовую выдержку совместного кадра. Сохраните мощность, фокус и положение обеих стоек. Более тёмный кадр ожидаем. При пересвете или сдвиге повторите всю тройку.'})
+     }
+   }
+   return {steps:sequence,cols:xs.length,rows:ys.length,field85,general,blocked,range}
  }
  return {steps,cols:xs.length,rows:ys.length,field85,general,blocked,range}
 }

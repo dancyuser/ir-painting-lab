@@ -9,8 +9,9 @@ import numpy as np
 from profiles import project,save
 
 
-def build(root,geo,out):
-    items=json.loads((out/'profiles.json').read_text())
+def build(root,geo,out,items=None):
+    if items is None:
+        items=json.loads((out/'profiles.json').read_text())
     dest=out/'frames'
     dest.mkdir(exist_ok=True)
     # Produce one square contact sheet per exposure, indexed by proposal ID.

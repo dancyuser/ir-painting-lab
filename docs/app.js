@@ -33,7 +33,7 @@ function calculate(){
  'Минимизируйте время освещения и снимайте без контакта с листом.',
  'Начните с короткой пробы. Свойства материалов по снимку заранее неизвестны.'
  ][$('medium').selectedIndex]+' '+['Проверьте блики на лаке.','Проверьте яркость четырёх углов.','Если есть блики, увеличьте угол обеих ламп на 5°.','Проверьте отражение камеры в стекле. Затемните пространство за камерой.'][$('finish').selectedIndex]+'</p>Материал влияет на проверку света. Дистанцию определяют размер и кадрирование.'
- G.options={mode:$('mode').value,lamps:n('lamps'),range:$('range').value,overlap:n('overlap'),tileDist:n('tileDist')||dist}
+ G.options={mode:$('mode').value,lamps:Math.min(2,n('lamps')),triplets:n('lamps')===3,range:$('range').value,overlap:n('overlap'),tileDist:n('tileDist')||dist}
  plan=makePlan(G,G.options)
  steps=plan.steps
  if(plan.blocked)problems.push(plan.blocked)
@@ -79,6 +79,7 @@ function diagram(s,v){
 function record(i){return book[i]??=( {log:[]} )}
 function exposure(i){
  let r=record(i),s=steps[i]
+ if(s.kind==='paired')return exposure(s.base)
  if(r.lock!=null||r.current!=null)return r.lock??r.current
  if(s.base!=null)return Math.min(times.length-1,exposure(s.base)+(s.shift||0))
  return s.idx
@@ -92,6 +93,7 @@ function updatePlan(){
  let count=0,done=0,seconds=0
  for(const [i,s] of steps.entries()){
    const r=record(i)
+   if(s.kind==='paired'&&(!record(s.base).done||r.current!==exposure(s.base)))r.done=false
    s.defaultRepeats??=s.repeats
    s.repeats=r.repeat??s.defaultRepeats
    s.range=r.localRange??(s.bracket?plan.range:'none')
@@ -100,11 +102,12 @@ function updatePlan(){
    count+=s.shots
    if(record(i).done)done+=s.shots
    for(const frame of s.frames)seconds+=frame.seconds
-   const group={setup:'',visible:'Цвет',overview:'Общий ИК',relief:'Рельеф',dark:'Темновые',side:'По одной',tile:'85 мм'}[s.kind]
+   const group=s.tile?'85 мм':{paired:'Раздельно',setup:'',visible:'Цвет',overview:'Общий ИК',relief:'Рельеф',dark:'Темновые',side:'По одной',tile:'85 мм'}[s.kind]
    if(group)counts[group]=(counts[group]||0)+s.shots
  }
  const density=field=>( (G.portrait?4000:6000)/(field[0]*10)).toFixed(1)
  $('budget').innerHTML='<small>БЕЗ ПРОБ И ПЕРЕСЪЁМОК</small><h2>Кадры · '+count+'　Файлы · '+count*2+'</h2><p>'+Object.entries(counts).map(([k,v])=>k+' × '+v).join('　')+'</p><p>Сумма выдержек ≈ '+Math.ceil(seconds)+' с. Добавьте время на перестановку, таймер и запись.</p><p>Общий план · '+density(plan.general)+' пикс./мм.'+(tiles.length?' Детали · '+density(plan.field85)+' пикс./мм. Поле '+plan.field85.map(v=>v.toFixed(1)).join(' × ')+' см, сетка '+plan.cols+' × '+plan.rows+' на каждое освещение.':'')+' Это расчётная выборка. Проверьте фактическую резкость при увеличении.</p><p>Если детали в тенях теряются при сохранённых светах, выберите расширенный диапазон до начала серии. При смазе исправьте фокус или штатив. Повторы помогают при случайном шуме.</p>'
+ if(G.options.triplets)$('budget').innerHTML+='<p class="ok">Две лампы · обе → левая → правая. В каждой позиции сохраните одну базовую выдержку. Вилку снимайте только с обеими лампами. Переходите дальше после всех трёх состояний.</p>'
  $('remaining').textContent='По отметкам снято '+done+' из '+count+' · осталось '+(count-done)
 }
 function recipe(s){
@@ -130,13 +133,18 @@ function render(){
  $('drawing').innerHTML=diagram(s,$('projection').selectedIndex)
  $('placement').innerHTML=placement(s)
  $('tiles').innerHTML=s.tile?'<small>ВИД СПЕРЕДИ · УЧАСТКИ</small><div class="grid" style="grid-template-columns:repeat('+plan.cols+',minmax(42px,1fr))">'+steps.map((v,i)=>v.tile&&v.light===s.light?'<button style="grid-area:'+(v.row+1)+'/'+(v.col+1)+'" data-pos="'+i+'" class="'+(pos===i?'cta':'')+'">'+(record(i).done?'✓':'')+v.tile+'</button>':'').join('')+'</div>':''
+ if(s.pair!=null){
+   const group=steps.slice(s.pair,s.pair+3)
+   $('step').insertAdjacentHTML('afterbegin','<div class="trio">'+group.map((v,k)=>'<button class="'+(s===v?'cta':'')+'" data-pos="'+(s.pair+k)+'">'+(record(s.pair+k).done?'✓ ':'')+['Обе','Левая','Правая'][k]+'</button>').join('')+'</div>')
+   if(s.kind==='paired'&&!record(s.base).done)$('step').insertAdjacentHTML('afterbegin','<p class="note">Сначала снимите обе лампы и закрепите базу.</p>')
+ }
  $('fieldCheck').hidden=!s.meter
  $('inspection').value=r.inspection||''
  $('repeat').value=s.repeats
  $('localRange').value=s.range
  $('fieldAdvice').textContent=checks[r.inspection]||'Проверьте один и тот же мелкий штрих на двух повторах. Если он резкий в обоих и диапазон покрыт, переходите дальше.'
  $('prev').disabled=pos===0
- $('next').textContent=pos===steps.length-1?'Завершить серию':'Готово, далее →'
+ $('next').textContent=s.pair===pos&&r.lock==null?'Закрепить базу →':pos===steps.length-1?'Завершить серию':'Готово, далее →'
  $('files').value=r.files||'';validateFiles();$('files').parentElement.hidden=!s.shots
  persist()
 }
@@ -145,7 +153,7 @@ function go(n){
  tab=n
  ;['prep','walk','meter'].forEach((id,i)=>$(id).hidden=i!==n)
  document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',i===n))
- if(n===2){$('phase').value=steps[pos].meter?pos:2;resetTrial()}
+ if(n===2){$('phase').value=steps[pos].pair??(steps[pos].meter?pos:2);resetTrial()}
  if(n===1)render()
  if(n===0)updatePlan()
  window.scrollTo(0,0)
@@ -181,9 +189,15 @@ $('localRange').onchange=e=>revise('localRange',e.target.value)
 $('prev').onclick=()=>{pos--;go(1)}
 $('next').onclick=()=>{
  if(['blur','glare'].includes(record(pos).inspection)){alert('После исправления повторно оцените кадр и выберите новое наблюдение.');return}
+ if(steps[pos].kind==='paired'&&!record(steps[pos].base).done){pos=steps[pos].base;go(1);return}
  const msg=validateFiles()
  if(msg&&!confirm(msg+'. Отметить без полной сверки?'))return
+ if(steps[pos].pair===pos&&record(pos).lock==null){go(2);return}
  if(steps[pos].meter&&record(pos).lock==null&&!confirm('Гистограмма не закреплена. Использовать показанные выдержки как план?'))return
+ if(steps[pos].pair===pos&&record(pos).previous!==exposure(pos)){
+   for(const i of [pos+1,pos+2])record(i).done=false
+   record(pos).previous=exposure(pos)
+ }
  record(pos).current=exposure(pos)
  record(pos).done=true;if(pos<steps.length-1)pos++;else alert('Этапы отмечены. Проверьте пропуски в списке и скачайте журнал.');go(1)}
 $('files').oninput=e=>{record(pos).files=e.target.value;record(pos).done=false;validateFiles();persist()}

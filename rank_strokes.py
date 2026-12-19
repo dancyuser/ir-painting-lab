@@ -53,7 +53,7 @@ def evaluate(item):
     return item
 
 
-def run(root,out):
+def run(root,out,preview=None):
     items=json.loads((out/'profiles.json').read_text())
     vis=read(root/'visible.png',1)
     for i,(item,level) in enumerate(zip(items,visible_check(items,vis)),1):
@@ -69,7 +69,7 @@ def run(root,out):
                               it['views'],*sum((it[k] for k in ('85','F','L','R')),[]),','.join(it['flags'])])
             for row in it['frames']:
                 frames.writerow([it['id'],*row[:-1],*(row[-1]+[None,None])[:2]])
-    marks=cv.cvtColor(read(out/'ir.png'),cv.COLOR_GRAY2BGR)
+    marks=cv.cvtColor(read(preview or out/'ir.png'),cv.COLOR_GRAY2BGR)
     shortlisted=[x for x in items if not x['flags']]
     print(len(items),'screened',len(shortlisted),'passed')
     for it in items:
@@ -85,6 +85,8 @@ def run(root,out):
     save(out/'overview.jpg',cv.resize(marks,(1080,849),interpolation=cv.INTER_AREA))
     data=json.dumps(items,ensure_ascii=True,allow_nan=False,separators=(',',':')).replace('<','\\u003c')
     (out/'data.js').write_text('const items='+data,encoding='utf-8')
+    if preview is not None:
+        return
     report=Path(__file__).with_name('strokes.html').read_text(encoding='utf-8')
     (out/'index.html').write_text(report.replace('<h1>Проверка штрихов</h1>',
         f'<h1>Проверка штрихов</h1><strong>Прошли отбор {len(shortlisted)} из {len(items)}</strong>'),encoding='utf-8')

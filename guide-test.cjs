@@ -58,3 +58,13 @@ assert.equal(manual('space',20).delta,1)
 assert.equal(manual('near',20).delta,0)
 assert.equal(manual('low',20,[{index:21,delta:-1}]).delta,0)
 assert.equal(manual('clip',0).hold,true)
+
+const triple=makePlan(g,{lamps:2,mode:'standard',range:'safe',triplets:true,overlap:35})
+for(const [i,s] of triple.steps.entries()){
+ if(s.base!=null)assert(s.base<i)
+ if(s.light!=='both')continue
+ const set=triple.steps.slice(i,i+3)
+ assert.deepEqual(set.map(v=>v.light),['both','L','R'])
+ assert(set.every(v=>v.x===s.x&&v.y===s.y&&v.pair===i))
+ assert(set.slice(1).every(v=>v.base===i&&!v.meter&&!v.bracket))
+}

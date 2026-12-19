@@ -10,3 +10,4 @@
 
 .manual,#fieldCheck{background:#edf4ef;border:0;padding:16px;border-radius:12px;margin-bottom:16px}
 #fieldCheck p,.manual p{font-size:14px}
+.trio{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}

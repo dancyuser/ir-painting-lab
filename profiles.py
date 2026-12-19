@@ -112,8 +112,9 @@ def assess(coords,img,H,mask):
     return ok,depth,extent,inside
 
 
-def inspect(root,geo,out):
-    selected=propose(root,out)
+def inspect(root,geo,out,selected=None,simulation=None):
+    if selected is None:
+        selected=propose(root,out)
     if not selected:
         raise ValueError('No repeatable candidates proposed')
     lines=np.float32([x['line'] for x in selected])
@@ -137,6 +138,10 @@ def inspect(root,geo,out):
         H=np.linalg.inv(np.diag([2.75,2.75,1])@np.load(geo/(name+'.npy'))@half)@M
         raw=np.load(root/'raw'/(name+'.npy'),mmap_mode='r')
         mask=cv.dilate(np.uint8(raw==65535)*255,np.ones((7,7),'uint8'))
+        if simulation is not None:
+            # Project synthetic attenuation only onto a separate floating copy.
+            attenuation=cv.warpPerspective(simulation,H,raw.shape[::-1])
+            raw=raw*(1-attenuation)
         img=cv.GaussianBlur(raw,(5,5),1.15)
         ok,depth,extent,inside=[a.reshape(3,-1) for a in assess(coords,img,H,mask)]
         q=np.load(root/'focus'/(name+'.npy'))
