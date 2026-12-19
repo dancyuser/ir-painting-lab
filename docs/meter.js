@@ -6,7 +6,7 @@ $('shutter').innerHTML=times.map((t,i)=>'<option value="'+i+'">'+fmt(t)+' с</op
 function resetTrial(){
  seq++;pixels=null;marking=false;active=null
  canvas.hidden=$('manual').hidden=true
- $('photo').value='';$('ocr').textContent=''
+ $('reading').value='';$('photo').value='';$('ocr').textContent=''
  $('shutter').value=exposure(phase());$('iso').value=100
  $('decision').innerHTML=welcome
  refresh()
@@ -16,17 +16,23 @@ function refresh(){
  $('trial').textContent='Попытка '+(r.log.length+1)
  $('goal').innerHTML=settings(i)+(r.lock!=null?'<p class="ok">Закреплено. Для новой калибровки сбросьте подбор.</p>':'')
  $('hint').textContent=['Снимите дисплей прямо. Все четыре графика должны быть внутри одной жёлтой рамки. Перед загрузкой укажите фактическую выдержку.','Используйте JPEG с камеры. Измеряется весь кадр с фоном.','Снимите страницу MTR, SPD, AP. Сверьте результат распознавания с экраном.'][$('kind').selectedIndex]
- $('history').innerHTML=r.log.length?r.log.map((x,j)=>'<div>'+(j+1)+' · '+fmt(times[x.index])+' с → '+fmt(times[x.index+x.delta])+' с　'+(x.delta?'':'✓')+'<br>R / G / B · '+x.ends.join(' / ')+' % шкалы</div>').join(''):'Попыток пока нет. Здесь появятся выдержки и правые границы каналов.'
+ $('history').innerHTML=r.log.length?r.log.map((x,j)=>'<div>'+(j+1)+' · '+fmt(times[x.index])+' с → '+fmt(times[x.index+x.delta])+' с　'+(x.delta?'':'✓')+'<br>R / G / B · '+(x.ends?x.ends.join(" / ")+" % шкалы":observations[x.reading])+'</div>').join(''):'Попыток пока нет. Здесь появятся выдержки и правые границы каналов.'
 }
 $('phase').onchange=resetTrial
-$('restart').onclick=()=>{let r=record(phase());r.log=[];delete r.lock;delete r.current;persist();resetTrial()}
+$('restart').onclick=()=>{let r=record(phase());r.log=[];r.done=false;delete r.lock;delete r.current;persist();resetTrial()}
 $('kind').onchange=resetTrial
 function bars(ch){
  return '<div id="bars">'+ch.map((c,i)=>'<div>'+['Яркость','Красный','Зелёный','Синий'][i]+' · до '+c.end+'% шкалы</div><svg viewBox="0 0 360 48"><path stroke="#496069" d="M0 0V48H360V0 M90 0V48 M180 0V48 M270 0V48"/><path fill="'+['#eee8d8','#ff764e','#62d6a3','#729fff'][i]+'" d="M0 48 '+c.s.map((v,j)=>'L'+(j*3+1)+' '+(48-46*v)).join(' ')+' L360 48Z"/></svg>').join('')+'</div>'
 }
-function suggest(ch){
- const i=phase(),index=+$('shutter').value,r=record(i),ad=advise(ch,index,r.log)
- active=ch
+$('observe').onclick=()=>{
+ const reading=$('reading').value
+ if(!reading){$('decision').textContent='Выберите положение светов на графике.';return}
+ suggest(null,reading)
+}
+$('reading').onchange=()=>{seq++;active=null;$('decision').innerHTML=welcome}
+function suggest(ch,reading=null){
+ const i=phase(),index=+$('shutter').value,r=record(i),ad=reading?manualAdvice(reading,index,r.log):advise(ch,index,r.log)
+ active=reading||ch
  const iso=+$('iso').value
  let warn=iso!==100?'Установите ISO 100 и переснимите при той же выдержке.':r.lock!=null?'Сначала сбросьте закреплённый подбор.':ad.hold?ad.msg:''
  const txt=ad.delta?'Следующий кадр · '+fmt(times[index+ad.delta])+' с':'Оставьте '+fmt(times[index])+' с'
@@ -36,16 +42,16 @@ function suggest(ch){
   $('decision').insertAdjacentHTML('beforeend','<p>Сейчас '+fmt(times[index])+' с · ISO '+iso+' · f/'+G.a+'. Сравните с камерой перед подтверждением.</p>')
  }
  if(!warn)$('accept').onclick=()=>{
-  r.log.push({index,seconds:times[index],delta:ad.delta,ends:ch.slice(1).map(c=>c.end),source:$('kind').selectedIndex,at:new Date().toISOString()})
+  r.log.push({index,seconds:times[index],delta:ad.delta,ends:ch?ch.slice(1).map(c=>c.end):null,reading,source:reading?'manual':$('kind').selectedIndex,at:new Date().toISOString()})
   r.current=index+ad.delta
   if(!ad.delta){r.lock=index;pos=i}
   persist();resetTrial()
   if(!ad.delta)go(1)
-  else $('decision').innerHTML='<h2>Выставьте '+fmt(times[r.current])+' с</h2><p>Снимите ещё один кадр, откройте те же графики и загрузите новое фото. Не меняйте фокус и свет.</p>'
+  else $('decision').innerHTML='<h2>Выставьте '+fmt(times[r.current])+' с</h2><p>Снимите ещё один кадр, откройте те же графики и укажите новое наблюдение. Не меняйте фокус и свет.</p>'
   window.scrollTo(0,0)
  }
 }
-$('shutter').onchange=$('iso').onchange=()=>{if(active)suggest(active)}
+$('shutter').onchange=$('iso').onchange=()=>{if(typeof active==='string')suggest(null,active);else if(active)suggest(active)}
 function showPoints(){
  ctx.putImageData(pixels,0,0);ctx.lineWidth=Math.max(canvas.width/280,3);ctx.strokeStyle='#42ffd0'
  ctx.beginPath();points.forEach(([x,y],i)=>{if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)})

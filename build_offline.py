@@ -11,7 +11,7 @@ def encoded(name):
 
 html = read('index.html').replace('<link rel="stylesheet" href="style.css">',
                                   '<style>'+read('style.css')+'</style>')
-for name in ['vendor/tesseract.min.js','vendor/lite.umd.js','light.js','app.js','meter.js']:
+for name in ['vendor/tesseract.min.js','vendor/lite.umd.js','light.js','plan.js','app.js','meter.js']:
     content = read(name)
     if name=='meter.js':
         content = """

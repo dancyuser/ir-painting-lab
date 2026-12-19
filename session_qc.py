@@ -28,7 +28,10 @@ def audit(plan,frames):
         ids = list(numbers(step.get('files','')))
         if not ids:
             yield index,step['light'],'','unlogged'
-        for number in ids:
+        schedule = step.get('frames')
+        if ids and len(ids)!=step['shots']:
+            yield index,step['light'],'','expected_%d_got_%d' % (step['shots'],len(ids))
+        for slot,number in enumerate(ids):
             key = f'DSC_{number:04d}'
             errors = []
             if key in seen:
@@ -41,9 +44,10 @@ def audit(plan,frames):
                 for field,expected in [('mm',step['f']),('iso',100),('aperture',plan['geometry']['a'])]:
                     if not row.get(field) or abs(float(row[field])-expected)>.05:
                         errors.append(field)
-                if (row['status']=='dark') != (step['light']=='off' and index!=2):
+                if (row['status']=='dark') != (step.get('kind')=='dark' if 'kind' in step else step['light']=='off' and index!=2):
                     errors.append('dark_control')
-                if not row.get('seconds') or abs(float(row['seconds'])/step['seconds']-1)>.12:
+                expected = schedule[slot]['seconds'] if schedule and slot<len(schedule) else step['seconds']
+                if not row.get('seconds') or abs(float(row['seconds'])/expected-1)>.12:
                     errors.append('check_bracket')
             yield index,step['light'],key,','.join(errors) or 'ok'
     for key in sorted(frames.keys()-seen):

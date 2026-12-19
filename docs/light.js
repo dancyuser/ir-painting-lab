@@ -65,9 +65,20 @@ function advise(channels,index,previous=[]){
   const rgb=channels.slice(1),end=Math.max(...rgb.map(c=>c.end))
   const edge=Math.max(...channels.map(c=>c.edge))
   const risk=edge>.07||end>=98
-  let delta=risk?(edge>.4?-2:-1):end<65?2:end<83?1:0
+  return adjust(index,previous,risk?(edge>.4?-2:-1):end<65?2:end<83?1:0)
+}
+const observations={clip:'у края',near:'есть зазор',space:'четверть свободна',low:'более трети свободно'}
+function manualAdvice(reading,index,previous=[]){
+  return adjust(index,previous,({clip:-1,near:0,space:1,low:2})[reading])
+}
+function adjust(index,previous,delta){
+  const risk=delta<0
+  const stop=msg=>({msg,delta:0,hold:true})
+  // Do not jump over a previously clipped exposure.
+  if(delta>0&&previous.some(r=>r.index>index&&r.index<=index+delta&&r.delta<0))
+    delta=1
   if(previous.some(r=>r.index===index+delta&&Math.sign(r.delta)===-Math.sign(delta))&&delta>0)
     return {msg:'Следующая ступень уже давала риск пересвета. Оставьте более короткую выдержку и проверьте блики.',delta:0}
-  if(index+delta<0||index+delta>=times.length)return stop('Достигнут предел выдержки. Измените мощность двух ламп одинаково и повторите пробу.')
+  if(index+delta<0||index+delta>=times.length)return stop('Достигнут предел выдержки. Измените мощность освещения и повторите пробу.')
   return {delta,msg:risk?'Сигнал у правой границы. Укоротите выдержку и повторите кадр.':delta?'Справа остаётся запас. Удлините выдержку и повторите кадр.':'Есть запас до правой границы. Проверьте мелкие блики и резкость при увеличении. Если детали сохранены, закрепите настройки.'}
 }
