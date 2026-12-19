@@ -1,0 +1,25 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сравнение картины • NIR</title>
+<style>
+body{background:#14181b;color:#f3ead5;font:16px system-ui;margin:0}
+header{position:sticky;top:0;background:#14181b;padding:12px;z-index:2}
+button,select{background:#304047;color:white;border:0;border-radius:6px;padding:9px}
+input{width:min(38vw,460px);vertical-align:middle;accent-color:#ffc457}
+main{position:relative;width:min(100%,120vh);margin:auto}
+img{width:100%;display:block}#ir{position:absolute;inset:0}p{margin:8px}
+</style>
+<header><button onclick="set(0)">Видимый</button>
+<input type="range" min="0" max="100" value="50" oninput="set(this.value)" aria-label="Доля ИК">
+<button onclick="set(100)">ИК</button>
+<select onchange="ir.src=this.value" aria-label="Слой">
+<option value="median.png">Медиана</option><option value="detail.jpg">Локальный контраст</option>
+<option value="marks.jpg">Кандидаты</option></select>
+<button onclick="stage.style.width=stage.style.width?'':'2156px'">Масштаб</button>
+<p>Передвигайте ползунок или нажмите пробел для переключения. Рамки обозначают участки для проверки. Возможны сдвиги и блики.</p></header>
+<main id="stage"><img src="visible.jpg" alt="Видимый свет"><img id="ir" src="median.png" alt="ИК"></main>
+<script>
+const slider=document.querySelector('input'), ir=document.querySelector('#ir'), stage=document.querySelector('main');
+function set(v){slider.value=v;ir.style.clipPath='inset(0 '+(100-v)+'% 0 0)'}
+set(50);onkeydown=e=>{if(e.code==='Space' && e.target===document.body){e.preventDefault();set(+slider.value===100?0:100)}}
+</script></html>

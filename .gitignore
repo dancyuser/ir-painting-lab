@@ -1,0 +1,7 @@
+.deps/
+private/
+__pycache__/
+.venv/
+*.NEF
+*.JPG
+*.zip
