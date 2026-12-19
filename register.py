@@ -5,6 +5,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 from compare import align, features, read, save, enhance
+from calibration import load_profile
 
 SIZE = (2156,1694)
 
@@ -83,6 +84,14 @@ if __name__=='__main__':
     p.add_argument('root',type=Path)
     p.add_argument('out',type=Path)
     p.add_argument('ref')
-    p.add_argument('points',type=float,nargs=8)
+    p.add_argument('points',type=float,nargs='*')
+    p.add_argument('--calibration',type=Path)
     p.add_argument('--bridges',nargs='*',default=[])
-    run(**vars(p.parse_args()))
+    args = vars(p.parse_args())
+    profile = args.pop('calibration')
+    if profile and not args['points']:
+        image = read(args['root']/(args['ref']+'.png'), 1)
+        args['points'] = load_profile(profile, image)['corners']
+    elif profile or len(args['points']) != 8:
+        p.error('Укажите восемь координат или --calibration')
+    run(**args)

@@ -7,6 +7,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 from ir import save, enhance
+from calibration import load_profile
 
 
 def read(path, flags=0):
@@ -72,11 +73,32 @@ def warp(a, points, size):
     return cv.warpPerspective(a,H,size)
 
 
+def calibrated_inputs(args, rgb):
+    """Use the same corner convention for manual and calibrated inputs."""
+    dimensions = None
+    for key, path in [('ir', args.folder/(args.ref+'.png')), ('rgb', args.visible)]:
+        profile = getattr(args, key+'_calibration', None)
+        if profile:
+            data = load_profile(profile, rgb if key == 'rgb' else read(path, 1))
+            if dimensions is not None and dimensions != data['size_mm']:
+                raise ValueError('Размеры картины в профилях ИК и RGB различаются')
+            dimensions = data['size_mm']
+            setattr(args, key, np.ravel(data['corners']))
+    if args.size is None:
+        args.size = [2156,1694]
+        if dimensions:
+            args.size = [max(2,round(2155*d/max(dimensions))+1) for d in dimensions]
+    if min(args.size) < 2:
+        raise ValueError('Слишком маленький размер результата')
+    return dimensions
+
+
 def main(args):
     root = args.folder
     ref = read(root/(args.ref+'.png'))
-    size = tuple(args.size)
     rgb = read(args.visible,1)
+    dims = calibrated_inputs(args, rgb)
+    size = tuple(args.size)
     print('Visible',rgb.shape,flush=True)
     vis = warp(rgb,args.rgb,size)
     save(root/'visible.jpg',vis)
@@ -114,9 +136,14 @@ def main(args):
     found = detect(stack,vis)
     with (root/'candidates.csv').open('w',newline='') as f:
         writer = csv.writer(f)
-        writer.writerow(['rank','score','x','y','width','height'])
+        extra = ['x_mm','y_mm','width_mm','height_mm'] if dims else []
+        writer.writerow(['rank','score','x','y','width','height',*extra])
         for i,row in enumerate(found,1):
-            writer.writerow([i,*row])
+            mm = []
+            if dims:
+                step = np.array(dims)/(np.array(size)-1)
+                mm = np.round(np.array(row[1:])*np.tile(step,2), 5)
+            writer.writerow([i,*row,*mm])
             if i<=15:
                 _,x,y,w,h = row
                 cv.rectangle(marks,(x-6,y-6),(x+w+6,y+h+6),(0,190,255),3)
@@ -133,7 +160,9 @@ if __name__=='__main__':
     p.add_argument('visible',type=Path)
     p.add_argument('ref')
     p.add_argument('frames',nargs='*')
-    p.add_argument('--size',type=int,nargs=2,default=[2156,1694])
+    p.add_argument('--size',type=int,nargs=2)
     for flag in ('--ir','--rgb'):
-        p.add_argument(flag,type=float,nargs=8,required=True)
+        source = p.add_mutually_exclusive_group(required=True)
+        source.add_argument(flag,type=float,nargs=8)
+        source.add_argument(flag+'-calibration',type=Path)
     main(p.parse_args())

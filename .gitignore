@@ -8,3 +8,4 @@ __pycache__/
 *.onnx
 *.pth
 *.npy
+*.calibration.json
