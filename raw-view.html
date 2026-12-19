@@ -1,0 +1,27 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IR Painting Lab · сравнение RAW</title>
+<style>
+body{margin:0;color:#e9e8dc;background:#12242c;font:16px/1.5 system-ui}
+header{position:sticky;top:0;left:0;background:#12242c;padding:12px;z-index:1}
+header div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+input{accent-color:#ffc179;width:min(30vw,420px)}select,button{font:inherit;border:0;padding:6px;border-radius:6px;color:inherit;background:#31505b;max-width:100%}
+section{position:relative;margin:auto;width:min(100%,101vh);aspect-ratio:5929/4658}
+img{position:absolute;width:100%;height:100%;inset:0}
+a{color:#ffc179}small{display:block;margin-top:9px}
+</style>
+<header><div><strong>IR / RAW</strong><select aria-label="Слева"></select><input type="range" value="50" aria-label="Граница"><select aria-label="Справа"></select><button>1:1</button><button>Вписать</button></div>
+<small>Пробел переключает слои. Прямоугольные границы на отдельных участках обозначают край кадра. Белые точки маски показывают места, где использована другая экспозиция. Превью имеют отдельную тоновую шкалу.</small>
+<small><a href="mosaic.tif">TIFF 32 бит</a> · <a href="quality.csv">Резкость</a> · <a href="raw/sensor.csv">Матрица</a> · <a href="tiles.csv">Совмещение</a> · <a href="registration.json">RGB</a></small></header>
+<section><img alt="Правая часть"><img alt="Левая часть"></section>
+<script>
+const files={'Автосовмещение RGB':'visible.png','85 мм · мозаика':'mosaic.png','85 мм · усиление':'mosaic-detail.jpg','50 мм · первая серия':'front200.jpg','50 мм · ISO 100':'front100.jpg','50 мм · f/5.6':'repeat56.jpg','50 мм · f/6.3':'repeat63.jpg','50 мм · DSC 0014':'DSC_0014.jpg','Свет справа · 39–42':'sideA.jpg','Свет слева · 50–52':'sideD.jpg','Маска · 39–42':'sideA-rescued.png','Маска · 50–52':'sideD-rescued.png','85 мм · 59–61':'tileA.jpg','85 мм · 62–65':'tileB.jpg','85 мм · 66–67':'tileC.jpg','85 мм · 68–70':'tileD.jpg'}
+const images=document.querySelectorAll('img'),slider=document.querySelector('input'),box=document.querySelector('section')
+document.querySelectorAll('select').forEach((s,i)=>{
+ for(const [k,v] of Object.entries(files))s.add(new Option(k,v))
+ s.selectedIndex=i;s.onchange=()=>images[1-i].src=s.value;s.onchange()
+})
+slider.oninput=()=>images[1].style.clipPath='inset(0 '+(100-slider.value)+'% 0 0)'
+slider.oninput()
+document.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>box.style.width=i?'':'5929px')
+onkeydown=e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();slider.value=slider.value==100?0:100;slider.oninput()}}
+</script></html>

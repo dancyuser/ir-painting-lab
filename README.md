@@ -1,5 +1,7 @@
 # IR Painting Lab
 
+[Обработка NEF с одной лампой, HDR, контроль резкости и мозаика 85 мм](RAW.md)
+
 [Веб-шпаргалка Nikon D3200](https://dancyuser.github.io/ir-painting-lab/) · [Инструкция по подбору выдержки](GUIDE.md)
 
 [Анализ всей серии с GPU, крупными планами, DexiNed и DeepCrack](SERIES.md)
