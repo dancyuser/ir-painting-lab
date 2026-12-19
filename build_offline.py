@@ -16,11 +16,14 @@ for name in ['vendor/tesseract.min.js','vendor/lite.umd.js','light.js','app.js',
     if name=='meter.js':
         content = """
 function unpack(raw){return Uint8Array.from(atob(raw),c=>c.charCodeAt(0))}
-function workerBlob(core,raw){return URL.createObjectURL(new Blob([unpack(core),'\\n;\\n',unpack(raw)],{type:'application/javascript'}))}
-const engine={
- workerPath:workerBlob('%s','%s'),corePath:'embedded.js',cacheMethod:'none',workerBlobURL:false
+function workerBlob(core,raw,data){
+ const loader='self.fetch=async function(url){if(!String(url).endsWith("eng.traineddata.gz"))throw Error("Unexpected resource");return new Response(Uint8Array.from(atob("'+data+'"),c=>c.charCodeAt(0)))};'
+ return URL.createObjectURL(new Blob([unpack(core),'\\n;\\n',loader,unpack(raw)],{type:'application/javascript'}))
 }
-const languages=[{code:'eng',data:unpack('%s')}]
+const engine={
+ workerPath:workerBlob('%s','%s','%s'),langPath:'https://offline.invalid',corePath:'embedded.js',cacheMethod:'none',workerBlobURL:false
+}
+const languages='eng'
 """ % (encoded('tesseract-core-lstm.wasm.js'),encoded('worker.min.js'),encoded('eng.traineddata.gz')) + content
         start=content.index('await Tesseract.createWorker(')
         content=content[:start]+'await Tesseract.createWorker(languages,1,engine)'+content[content.index(chr(10),start):]
