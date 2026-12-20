@@ -112,7 +112,7 @@ def assess(coords,img,H,mask):
     return ok,depth,extent,inside
 
 
-def inspect(root,geo,out,selected=None,simulation=None):
+def inspect(root,geo,out,selected=None,simulation=None,perturb=None):
     if selected is None:
         selected=propose(root,out)
     if not selected:
@@ -143,7 +143,8 @@ def inspect(root,geo,out,selected=None,simulation=None):
             attenuation=cv.warpPerspective(simulation,H,raw.shape[::-1])
             raw=raw*(1-attenuation)
         img=cv.GaussianBlur(raw,(5,5),1.15)
-        ok,depth,extent,inside=[a.reshape(3,-1) for a in assess(coords,img,H,mask)]
+        probe=coords if perturb is None else perturb(coords,row,close)
+        ok,depth,extent,inside=[a.reshape(3,-1) for a in assess(probe,img,H,mask)]
         q=np.load(root/'focus'/(name+'.npy'))
         for i,item in enumerate(selected):
             xy=M@np.r_[item['mid'],1.]
@@ -157,6 +158,8 @@ def inspect(root,geo,out,selected=None,simulation=None):
             controls=[float(depth[k,i]) for k in (1,2) if ok[k,i]]
             item['frames'].append([name,group,kind,state,focus,float(depth[0,i]) if ok[0,i] else None,
                                   hit and state=='valid',controls])
+    if out is None:
+        return
     np.save(out/'lines.npy',lines)
     (out/'profiles.json').write_text(json.dumps(selected,default=lambda x:x.tolist(),allow_nan=False))
 
